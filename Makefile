@@ -43,7 +43,7 @@ ifeq ($(STAGED),1)
 	git diff --cached --name-only --diff-filter=ACMR -z -- '*.py' | xargs -0 -r $(UV_RUN) ruff check --fix --
 	git diff --cached --name-only --diff-filter=ACMR -z -- '*.py' | xargs -0 -r $(UV_RUN) ruff format --
 else
-	gofmt -w *.go
+	gofmt -w sdk examples tests
 	$(UV_RUN) ruff check --fix scripts tests
 	$(UV_RUN) ruff format scripts tests
 endif
@@ -51,3 +51,4 @@ endif
 test: lint ## Check generated Go sources and run the SDK tests.
 	$(UV_RUN) python scripts/test_sdk.py
 	GOWORK=off GOTOOLCHAIN=local GOPROXY=off go test ./...
+	GOWORK=off GOTOOLCHAIN=local GOPROXY=off go run ./examples/account
