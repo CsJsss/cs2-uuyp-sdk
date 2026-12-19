@@ -1,0 +1,24 @@
+[project]
+name = "uuyp-sdk-tools"
+version = "0.2.0"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "openapi-generator-cli==7.14.0",
+    "jdk4py==21.0.8.2",
+]
+
+[dependency-groups]
+dev = [
+    "pyyaml==6.0.5",
+    "ruff==0.14.10",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+extend-exclude = ["generated", ".tools"]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

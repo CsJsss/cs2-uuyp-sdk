@@ -1,0 +1,77 @@
+package contract_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"testing"
+
+	sdk "github.com/CsJsss/cs2-uuyp-sdk/generated/go"
+)
+
+func TestWire(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test" || r.Header.Get("DeviceId") != "demo" {
+			t.Error("missing authentication or device header")
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method + " " + r.URL.Path {
+		case "POST /api/youpin/bff/new/commodity/v1/commodity/list/zeroCDLease":
+			if !reflect.DeepEqual(body, map[string]any{"Sessionid": "demo", "pageIndex": 1.0, "pageSize": 20.0, "whetherMerge": 0.0}) {
+				t.Errorf("query: %#v", body)
+			}
+			io.WriteString(w, `{"code":9004001,"data":null}`)
+		case "PUT /api/commodity/Commodity/PriceChangeWithLeaseV2":
+			var want map[string]any
+			json.Unmarshal([]byte(`{"Commoditys":[{"CommodityId":42,"IsCanLease":true,"IsCanSold":false,"LeaseDeposit":"99.00","LeaseMaxDays":7,"LeaseUnitPrice":0.5}],"Sessionid":"demo"}`), &want)
+			if !reflect.DeepEqual(body, want) {
+				t.Errorf("write: %#v", body)
+			}
+			io.WriteString(w, `{"Code":0,"Data":{"SuccessCount":0,"FailCount":1,"Commoditys":[{"CommodityId":42,"IsSuccess":0,"Message":null}]}}`)
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer server.Close()
+	cfg := sdk.NewConfiguration()
+	cfg.Servers = sdk.ServerConfigurations{{URL: server.URL}}
+	cfg.AddDefaultHeader("DeviceId", "demo")
+	client := sdk.NewAPIClient(cfg)
+	ctx := context.WithValue(context.Background(), sdk.ContextAccessToken, "test")
+	query := sdk.NewListingQuery(1, 20)
+	query.SetSessionid("demo")
+	query.SetWhetherMerge(0)
+	page, _, err := client.LeaseAPI.ListZeroCDListings(ctx).ListingQuery(*query).Execute()
+	if err != nil || page.Code != 9004001 || page.Data.Get() != nil {
+		t.Fatalf("page %v, %v", page, err)
+	}
+	item := sdk.NewRepriceItem(42, true, false, "99.00", 7, 0.5)
+	req := sdk.NewRepriceRequest([]sdk.RepriceItem{*item}, "demo")
+	resp, _, err := client.LeaseWriteAPI.ChangeLeasePrice(ctx).RepriceRequest(*req).Execute()
+	if err != nil || resp.Code != 0 || resp.Data == nil || resp.Data.GetFailCount() != 1 || len(resp.Data.Commoditys) != 1 || resp.Data.Commoditys[0].GetCommodityId() != 42 || resp.Data.Commoditys[0].GetIsSuccess() != 0 {
+		t.Fatalf("receipt %v, %v", resp, err)
+	}
+}
+
+func TestBusinessResults(t *testing.T) {
+	var receipt sdk.PublishLeaseResponse
+	if err := json.Unmarshal([]byte(`{"Code":0,"Data":[{"AssetId":42,"Status":0,"Remark":"押金与市场价相差较大"}]}`), &receipt); err != nil || receipt.Code != 0 || len(receipt.Data) != 1 || receipt.Data[0].Status == nil || receipt.Data[0].GetStatus() != 0 || receipt.Data[0].GetRemark() == "" {
+		t.Fatalf("publish rejection: %v %v", receipt, err)
+	}
+	var pre sdk.PrecheckPurchaseMarkupResponse
+	if err := json.Unmarshal([]byte(`{"code":30010027,"data":{"rankFirstPrice":"12.00","maxPurchasePrice":"14.00","markUpRatio":"1"}}`), &pre); err != nil || pre.Code != 30010027 || pre.Data == nil || pre.Data.GetRankFirstPrice() != "12.00" {
+		t.Fatalf("price confirmation: %v %v", pre, err)
+	}
+	var init sdk.GetUploadPricingResponse
+	if err := json.Unmarshal([]byte(`{"code":0,"timestamp":"123","data":{"zeroCDRentSupportTempateMap":{"demo":true}}}`), &init); err != nil || init.GetTimestamp() != "123" || init.Data == nil || !init.Data.GetZeroCDRentSupportTempateMap()["demo"] {
+		t.Fatalf("upload init: %v %v", init, err)
+	}
+}

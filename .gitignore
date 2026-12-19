@@ -1,0 +1,28 @@
+# Local credentials and tool settings
+.env
+.env.*
+!.env.example
+.direnv/
+.claude/
+.codex/
+.mcp.json
+*.swp
+
+# HTTP captures and local logs
+captures/
+*.har
+*.har.gz
+*.pcap
+*.pcapng
+*.saz
+*.log
+
+/generated/*
+!/generated/go/
+/generated/go/*
+!/generated/go/*.go
+.venv/
+.tools/
+node_modules/
+.ruff_cache/
+__pycache__/

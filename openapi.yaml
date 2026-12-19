@@ -1,0 +1,3331 @@
+openapi: 3.0.3
+info:
+  title: UUYP CS2 API
+  version: 0.2.0
+  description: 非官方 CS2 饰品交易接口。调用方负责会话与设备信息。先检查 HTTP 状态，再读 code 或 Code。写操作标有 x-side-effect，超时后先核实结果。
+servers:
+  - url: https://api.youpin898.com
+security:
+  - bearerAuth: []
+tags:
+  - name: Account
+    description: 登录状态、账户余额与资金流水。调用方提供已有会话。
+  - name: Trade
+    description: 查询买卖订单和批量成交明细。
+  - name: Market
+    description: 按饰品模板查询市场价格和筛选条件。
+  - name: Lease
+    description: 库存、出租定价、挂单、出租订单与转租资格。
+  - name: LeaseWrite
+    description: 上架、修改租金、催还和转租。写入前确认条款，超时后先查状态。
+  - name: Sale
+    description: 查询在售商品的价格限制、店铺状态和估值。
+  - name: SaleWrite
+    description: 修改出售价格，按商品核对回执。
+  - name: Purchase
+    description: 求购单、供货记录与价格预检。
+  - name: PurchaseWrite
+    description: 修改求购单或加价，可能涉及付款。
+  - name: Config
+    description: 客户端配置、功能开放情况和协议。
+paths:
+
+  /api/user/Account/getUserInfo:
+    get:
+      tags:
+        - Account
+      operationId: getUserInfo
+      summary: 查询登录用户
+      description: 使用已有会话核对当前用户，成功后读取 Data.UserId。此操作不签发或刷新令牌。
+      x-evidence: ledger
+      responses:
+        '200':
+          description: 检查 Code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetUserInfoResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/payment/v1/user/account/info:
+    post:
+      tags:
+        - Account
+      operationId: getBalance
+      summary: 查询余额
+      description: 查询账户快照。各余额字段可能重叠，避免直接相加。当前模型仅覆盖 data 为对象的响应。
+      x-evidence: ledger
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetBalanceResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/payment/v1/user/userAssets/query/page/v2:
+    post:
+      tags:
+        - Account
+      operationId: listBills
+      summary: 查询资金流水
+      description: 按页读取资金变动。保留 thisMoney 的正负号，结合 orderNo、时间和类型对账。
+      x-evidence: ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListBillsResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/sale/v1/buy/list:
+    post:
+      tags:
+        - Trade
+      operationId: listBuyOrders
+      summary: 查询买入订单
+      description: 查询买入记录。totalAmount 以分计，批量订单可用 getOrderDetail 补全饰品。
+      x-evidence: request+ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuyQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListBuyOrdersResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/sale/v1/sell/list:
+    post:
+      tags:
+        - Trade
+      operationId: listSellOrders
+      summary: 查询卖出订单
+      description: 查询卖出记录。totalAmount、paymentAmount 与 totalFeeAmount 以元计，分别表示总额、收款与手续费。
+      x-evidence: ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SellQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSellOrdersResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/v1/order/query/detail:
+    post:
+      tags:
+        - Trade
+      operationId: getOrderDetail
+      summary: 查询订单明细
+      description: 按 orderNo 与 userId 查询订单。批量交易需遍历 userCommodityVOList 下的 commodityVOList。
+      x-evidence: capture+ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetailQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetOrderDetailResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/homepage/v2/detail/template/info:
+    post:
+      tags:
+        - Market
+      operationId: getTemplateInfo
+      summary: 查询模板与筛选配置
+      description: 按模板查看详情及买卖、租赁的筛选与排序选项。读取 Code 和 Data。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetTemplateInfoRequest'
+      responses:
+        '200':
+          description: 检查 Code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetTemplateInfoResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/homepage/v3/detail/commodity/list/sell:
+    post:
+      tags:
+        - Market
+      operationId: listMarketSales
+      summary: 查询在售行情 V3
+      description: 查询模板下的在售报价。V3 的 templateId 为字符串。仅核对了请求，响应正文待验证。
+      x-evidence: request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListMarketSalesRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListMarketSalesResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/homepage/v2/detail/commodity/list/sell:
+    post:
+      tags:
+        - Market
+      operationId: listMarketSalesV2
+      summary: 查询在售行情 V2
+      description: 查询模板下的在售报价。V2 的 templateId 为整数。仅核对了请求，响应正文待验证。
+      x-evidence: request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListMarketSalesV2Request'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListMarketSalesV2Response'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/commodity/Inventory/GetUserInventoryDataListV3:
+    post:
+      tags:
+        - Lease
+      operationId: listInventory
+      summary: 查询库存
+      description: 查询账户持有的资产。使用 SteamAssetId 关联上架请求，先检查可交易、冷却及出租限制。
+      x-evidence: ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryQuery'
+      responses:
+        '200':
+          description: 检查 Code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListInventoryResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/new/commodity/v3/inv/upload/getInventoryExtendInfo:
+    post:
+      tags:
+        - Lease
+      operationId: getInventoryExtendInfo
+      summary: 按资产查询上架配置
+      description: 上架前按资产查询赔付与 0CD 默认配置。zeroCDRentConfigMap 的键为资产 ID。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetInventoryExtendInfoRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetInventoryExtendInfoResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/commodity/inventory/v1/upload/init:
+    post:
+      tags:
+        - Lease
+      operationId: getUploadPricing
+      summary: 查询一键定价系数和租金范围
+      description: 按市场哈希名查询租金与押金区间、一键定价系数。返回的系数不能单独确定最终报价。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetUploadPricingRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetUploadPricingResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/homepage/v3/detail/commodity/list/lease:
+    post:
+      tags:
+        - Lease
+      operationId: listLeaseQuotes
+      summary: 查询市场租金
+      description: 查询同模板的市场租金。比较报价时统一租期与押金条件。响应模型来自 CS2Ledger，尚未核对响应正文。
+      x-evidence: request+ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListLeaseQuotesResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/new/commodity/v1/commodity/list/lease:
+    post:
+      tags:
+        - Lease
+      operationId: listListings
+      summary: 查询普通出租挂单
+      description: 查询普通出租挂单。按 id 匹配商品，按 steamAssetId 关联库存。业务码 9004001 在此列表按空页处理。
+      x-evidence: capture+ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListingQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListListingsResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/new/commodity/v1/commodity/list/zeroCDLease:
+    post:
+      tags:
+        - Lease
+      operationId: listZeroCDListings
+      summary: 查询 0CD 出租挂单
+      description: 查询 0CD 出租挂单。业务码 9004001 在此列表按空页处理。修改前另查商品配置。
+      x-evidence: capture+ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListingQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListZeroCDListingsResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/new/commodity/v1/commodity/batch/user/list:
+    post:
+      tags:
+        - Lease
+      operationId: getUserListings
+      summary: 按商品 ID 批量查询挂单
+      description: 批量读取指定商品的挂牌条款，用于核对租金、租期和押金。未返回的商品应单独核实。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetUserListingsRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetUserListingsResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/new/commodity/commodity/change/price/v3/init/info:
+    post:
+      tags:
+        - Lease
+      operationId: getRepriceInfo
+      summary: 查询改价配置
+      description: 按商品 ID 查询改价配置。租金或押金可能为空，需结合实时挂单核对。改价后可重查 0CD 开关。
+      x-evidence: capture+ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepriceQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetRepriceInfoResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/new/commodity/v1/commodity/zero/cd/soon/due/count:
+    post:
+      tags:
+        - Lease
+      operationId: getZeroCDDueCount
+      summary: 查询 0CD 到期数量文案
+      description: 获取 0CD 即将到期的提示文案和链接。统计商品时请查询明细列表。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetZeroCDDueCountRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetZeroCDDueCountResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/new/commodity/v1/commodity/zero/cd/soon/due/list:
+    post:
+      tags:
+        - Lease
+      operationId: listZeroCDSoonDue
+      summary: 查询 0CD 即将到期商品
+      description: 可传 pageIndex 与 pageSize，或单独传 pageCode。后一种响应的 totalPages 可为空，两种结果可能重叠。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListZeroCDSoonDueRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListZeroCDSoonDueResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/v1/order/lease/out/list:
+    post:
+      tags:
+        - Lease
+      operationId: listLeasedOut
+      summary: 查询出租订单
+      description: 查询已出租订单。按 orderId 识别订单，通过 orderStatusDesc 和 leaseExpireTimestamp 查看状态和到期信息。
+      x-evidence: capture+ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaseOrderQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListLeasedOutResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/order/delivery/type:
+    get:
+      tags:
+        - Lease
+      operationId: getDeliveryType
+      summary: 查询订单交付方式
+      description: 按出租订单 ID 查询交付方式。响应中 orderId 可为空，请保留请求 ID。
+      x-evidence: capture
+      parameters:
+        - name: orderId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetDeliveryTypeResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/order/lease/button/check:
+    get:
+      tags:
+        - Lease
+      operationId: checkLeaseButton
+      summary: 检查订单操作按钮
+      description: 按操作类型和订单 ID 检查按钮状态。样本的 data 为空，需直接检查业务码。
+      x-evidence: capture
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: orderId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckLeaseButtonResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/order/sublet/check/equity:
+    get:
+      tags:
+        - Lease
+      operationId: checkSubletEquity
+      summary: 查询转租权益
+      description: 查询账号转租权益和提示信息。订单是否可选还需查询转租候选列表。
+      x-evidence: capture
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckSubletEquityResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/v1/order/lease/sublet/canEnable/list:
+    post:
+      tags:
+        - Lease
+      operationId: listSubletCandidates
+      summary: 查询可转租订单
+      description: 分页查询可开启转租的订单。提交前重新核对所选 orderId。
+      x-evidence: ledger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubletQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSubletCandidatesResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/commodity/Inventory/SellInventoryWithLeaseV2:
+    post:
+      tags:
+        - LeaseWrite
+      operationId: publishLease
+      summary: 上架库存
+      description: 提交库存出租条款。按 AssetId 匹配 Data 数组，Status 为 1 时保存 CommodityId，失败时查看 Remark。
+      x-evidence: capture+ledger
+      x-side-effect: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishRequest'
+      responses:
+        '200':
+          description: 检查 Code 和业务回执。结果不明时先查状态，禁止自动重试。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishLeaseResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/commodity/Commodity/PriceChangeWithLeaseV2:
+    put:
+      tags:
+        - LeaseWrite
+      operationId: changeLeasePrice
+      summary: 修改出租价格
+      description: 按商品修改租金。保留押金、租期、赔付、出售和 0CD 条款。按 CommodityId 核对 IsSuccess，再回读挂单。
+      x-evidence: capture+ledger
+      x-side-effect: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepriceRequest'
+      responses:
+        '200':
+          description: 检查 Code 和业务回执。结果不明时先查状态，禁止自动重试。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeLeasePriceResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/order/lease/urge/return:
+    post:
+      tags:
+        - LeaseWrite
+      operationId: urgeLeaseReturn
+      summary: 催促归还
+      description: 向对方发送归还提醒。确认订单后仅提交一次，成功响应可为 code=0 且 data=null。
+      x-evidence: capture
+      x-side-effect: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UrgeLeaseReturnRequest'
+      responses:
+        '200':
+          description: 检查 code 和业务回执。结果不明时先查状态，禁止自动重试。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UrgeLeaseReturnResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/order/sublet/open:
+    post:
+      tags:
+        - LeaseWrite
+      operationId: enableSublet
+      summary: 开启转租
+      description: 为指定订单开启转租。确认定价下限后提交，随后查询订单状态。当前依据仅为 CS2Ledger。
+      x-evidence: ledger
+      x-side-effect: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubletRequest'
+      responses:
+        '200':
+          description: 检查 code 和业务回执。结果不明时先查状态，禁止自动重试。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnableSubletResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/commodity/commodity/h5/commodity/change/price/init/info:
+    post:
+      tags:
+        - Sale
+      operationId: getSaleRepriceInfo
+      summary: 查询 H5 在售改价信息
+      description: 查询在售商品的标价、最低售价和资产信息。保留字符串形式的商品 ID。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetSaleRepriceInfoRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetSaleRepriceInfoResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/commodity/inventory/v1/upload/init/query:
+    post:
+      tags:
+        - Sale
+      operationId: getUploadPriceLimits
+      summary: 查询资产价格上限
+      description: 按资产 ID 查询最高求购价限制及其检查开关。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetUploadPriceLimitsRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetUploadPriceLimitsResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/commodity-agg/commodity/h5/sale/onshelf/check/user/store:
+    post:
+      tags:
+        - Sale
+      operationId: checkSaleStore
+      summary: 检查店铺上架状态
+      description: 检查店铺上架状态，关注店铺离线提示。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckSaleStoreRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckSaleStoreResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/commodity/item/check/valuation:
+    post:
+      tags:
+        - Sale
+      operationId: checkItemValuation
+      summary: 检查商品估值
+      description: 提交候选售价进行估值检查。status 的取值含义待核实。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckItemValuationRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckItemValuationResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/commodity-agg/commodity/h5/sell/change/price:
+    post:
+      tags:
+        - SaleWrite
+      operationId: changeSalePrice
+      summary: 修改在售价格
+      description: 修改在售价格。商品 ID 与价格均为字符串，按 CommodityId 检查逐件 IsSuccess。
+      x-evidence: capture
+      x-side-effect: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeSalePriceRequest'
+      responses:
+        '200':
+          description: 检查 Code 和业务回执。结果不明时先查状态，禁止自动重试。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeSalePriceResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/purchase/order/checkUserCookie:
+    post:
+      tags:
+        - Purchase
+      operationId: checkPurchaseSession
+      summary: 检查求购会话状态
+      description: 查询求购会话状态。该操作不建立登录会话。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckPurchaseSessionRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckPurchaseSessionResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/purchase/order/getTemplateFilterConfig:
+    post:
+      tags:
+        - Purchase
+      operationId: getTemplateFilterConfig
+      summary: 查询求购模板筛选配置
+      description: 按游戏和模板查询求购筛选条件。当前样本的 data 为空。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetTemplateFilterConfigRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetTemplateFilterConfigResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/purchase/order/getPurchaseOrderDetail:
+    post:
+      tags:
+        - Purchase
+      operationId: getPurchaseOrderDetail
+      summary: 查询求购单详情
+      description: 按 orderNo 查询求购单状态、单价、数量与总价。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetPurchaseOrderDetailRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetPurchaseOrderDetailResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/purchase/order/getPurchaseSupplyOrderList:
+    post:
+      tags:
+        - Purchase
+      operationId: listPurchaseSupplyOrders
+      summary: 查询求购供货单
+      description: 按 purchaseNo 查询供货记录。仅观察到空数组，元素结构待核实。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPurchaseSupplyOrdersRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListPurchaseSupplyOrdersResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/purchase/order/getPurchaseOrderInfo:
+    post:
+      tags:
+        - Purchase
+      operationId: getPurchaseOrderInfo
+      summary: 查询求购修改配置
+      description: 查询修改求购单所需的价格、数量范围与模板信息。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetPurchaseOrderInfoRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetPurchaseOrderInfoResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/purchase/order/preUpdatePurchaseOrderCheck:
+    post:
+      tags:
+        - Purchase
+      operationId: precheckPurchaseUpdate
+      summary: 预检求购修改
+      description: 预检求购单价与数量，核对总额、差价和应付金额。此操作不提交修改。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrecheckPurchaseUpdateRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrecheckPurchaseUpdateResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/purchase/order/markUpPreCheck:
+    post:
+      tags:
+        - Purchase
+      operationId: precheckPurchaseMarkup
+      summary: 预检一键加价
+      description: 查询一键加价提示。业务码 30010027 伴随价格确认信息，需用户确认后另行提交。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrecheckPurchaseMarkupRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrecheckPurchaseMarkupResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/purchase/order/updatePurchaseOrder:
+    post:
+      tags:
+        - PurchaseWrite
+      operationId: updatePurchaseOrder
+      summary: 修改求购单
+      description: 按 orderNo 修改求购单。确认金额及付款选项后提交，检查 updateFlag、应付金额和付款状态。
+      x-evidence: capture
+      x-side-effect: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePurchaseOrderRequest'
+      responses:
+        '200':
+          description: 检查 code 和业务回执。结果不明时先查状态，禁止自动重试。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdatePurchaseOrderResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/bff/trade/purchase/order/markUp:
+    post:
+      tags:
+        - PurchaseWrite
+      operationId: markUpPurchase
+      summary: 求购一键加价
+      description: 使用 purchaseNo 和字符串价格执行一键加价。必须先确认预检价格，提交后核对求购详情。
+      x-evidence: capture
+      x-side-effect: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkUpPurchaseRequest'
+      responses:
+        '200':
+          description: 检查 code 和业务回执。结果不明时先查状态，禁止自动重试。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkUpPurchaseResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/commodity-agg/commodity/check/abGray:
+    get:
+      tags:
+        - Config
+      operationId: checkCommodityGray
+      summary: 查询商品功能灰度
+      description: 按功能键查询开放状态。具体功能键由客户端场景决定。
+      x-evidence: capture
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckCommodityGrayResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/commodity/user/page/config/customize/query:
+    post:
+      tags:
+        - Config
+      operationId: getCommodityPageConfig
+      summary: 查询商品页面自定义配置
+      description: 按业务类型查询商品页自定义配置。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetCommodityPageConfigRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetCommodityPageConfigResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/sysconfig/agreement/scene/get:
+    post:
+      tags:
+        - Config
+      operationId: getAgreementScene
+      summary: 查询场景协议
+      description: 按场景代码查询协议配置。当前样本的 data 为空。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetAgreementSceneRequest'
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetAgreementSceneResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+  /api/youpin/sysconfig/agreement/102/2/app:
+    get:
+      tags:
+        - Config
+      operationId: getAgreement102
+      summary: 查询协议 102 的应用端配置
+      description: 获取应用端协议 102 的标题、位置和链接。
+      x-evidence: capture
+      responses:
+        '200':
+          description: 检查 code 后读取数据。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetAgreement102Response'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: 使用已有会话的 Bearer 令牌。设备注册、登录及续期由调用方处理。
+  schemas:
+    AgreementLink:
+      type: object
+      properties:
+        title:
+          type: string
+        position:
+          type: integer
+        device:
+          type: integer
+        url:
+          type: string
+    AssetPriceLimit:
+      type: object
+      properties:
+        maxPurchasePrice:
+          type: string
+    Balance:
+      type: object
+      properties:
+        purchaseBalance:
+          type: string
+        availableTotalAmount:
+          type: string
+        tradeOnlyTotalAmount:
+          type: string
+        frozeTotalAmount:
+          type: string
+    Bill:
+      type: object
+      properties:
+        typeId:
+          type: integer
+        typeName:
+          type: string
+        thisMoney:
+          type: string
+          description: 以元为单位的有符号金额字符串。
+        orderNo:
+          type: string
+        addTime:
+          type: string
+          description: 时间文本，样本格式为 YYYY-MM-DD HH:mm:ss，未显式标注时区。
+    BillPage:
+      type: object
+      properties:
+        total:
+          type: integer
+        dataList:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bill'
+    BillQuery:
+      type: object
+      properties:
+        pageIndex:
+          type: integer
+        pageSize:
+          type: integer
+        Sessionid:
+          type: string
+      required:
+        - pageIndex
+        - pageSize
+    BuyOrder:
+      type: object
+      properties:
+        finishOrderTime:
+          type: integer
+          format: int64
+        orderStatusName:
+          type: string
+        commodityNum:
+          type: integer
+        id:
+          type: string
+        orderId:
+          type: integer
+          format: int64
+        buyerUserId:
+          type: integer
+          format: int64
+        totalAmount:
+          type: integer
+          format: int64
+          description: 订单总额（分）
+        productDetailList:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+    BuyPage:
+      type: object
+      properties:
+        total:
+          type: integer
+        orderList:
+          type: array
+          items:
+            $ref: '#/components/schemas/BuyOrder'
+    BuyQuery:
+      type: object
+      properties:
+        pageIndex:
+          type: integer
+        pageSize:
+          type: integer
+        keys:
+          type: string
+        orderStatus:
+          type: integer
+        Sessionid:
+          type: string
+        presenterId:
+          type: integer
+          format: int64
+        sceneType:
+          type: integer
+      required:
+        - pageIndex
+        - pageSize
+    CandidatePage:
+      type: object
+      properties:
+        orderDataList:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubletCandidate'
+        pageIndex:
+          type: integer
+    ChangeLeasePriceResponse:
+      type: object
+      properties:
+        Code:
+          type: integer
+        Msg:
+          type: string
+        Data:
+          $ref: '#/components/schemas/RepriceReceipt'
+      required:
+        - Code
+    ChangeSalePriceData:
+      type: object
+      properties:
+        SuccessCount:
+          type: integer
+        FailCount:
+          type: integer
+        Commoditys:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalePriceResult'
+        showIntegritySellSwitch:
+          type: boolean
+    ChangeSalePriceItem:
+      type: object
+      properties:
+        CommodityId:
+          type: string
+        Price:
+          type: string
+        Remark:
+          type: string
+        IsCanSold:
+          type: boolean
+        OnlyChangeSaleInfo:
+          type: boolean
+      required:
+        - CommodityId
+        - Price
+        - IsCanSold
+        - OnlyChangeSaleInfo
+    ChangeSalePriceRequest:
+      type: object
+      properties:
+        Commoditys:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangeSalePriceItem'
+      required:
+        - Commoditys
+    ChangeSalePriceResponse:
+      type: object
+      properties:
+        Code:
+          type: integer
+        Msg:
+          type: string
+        Data:
+          $ref: '#/components/schemas/ChangeSalePriceData'
+        NewApi:
+          type: boolean
+      required:
+        - Code
+    CheckCommodityGrayResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: boolean
+        timestamp:
+          type: string
+      required:
+        - code
+    CheckItemValuationData:
+      type: object
+      properties:
+        status:
+          type: integer
+    CheckItemValuationItem:
+      type: object
+      properties:
+        businessId:
+          type: string
+        sellPrice:
+          type: string
+    CheckItemValuationRequest:
+      type: object
+      properties:
+        queryType:
+          type: integer
+        itemList:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckItemValuationItem'
+      required:
+        - queryType
+        - itemList
+    CheckItemValuationResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/CheckItemValuationData'
+        timestamp:
+          type: string
+      required:
+        - code
+    CheckLeaseButtonResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          description: 原始值，类型待核对或随接口版本变化。
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    CheckPurchaseSessionRequest:
+      type: object
+      additionalProperties: true
+    CheckPurchaseSessionResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: boolean
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    CheckSaleStoreData:
+      type: object
+      properties:
+        storeOffLineMsg:
+          type: string
+    CheckSaleStoreRequest:
+      type: object
+      additionalProperties: true
+    CheckSaleStoreResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/CheckSaleStoreData'
+        timestamp:
+          type: string
+      required:
+        - code
+    CheckSubletEquityData:
+      type: object
+      properties:
+        isOnGray:
+          type: boolean
+        effectFlag:
+          type: integer
+        tipFlag:
+          description: 原始值，类型待核对或随接口版本变化。
+        tip:
+          description: 原始值，类型待核对或随接口版本变化。
+        renewInfo:
+          description: 原始值，类型待核对或随接口版本变化。
+    CheckSubletEquityResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/CheckSubletEquityData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    DetailProduct:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        templateId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        price:
+          type: string
+        abrade:
+          type: string
+        exteriorName:
+          type: string
+    DetailQuery:
+      type: object
+      properties:
+        orderNo:
+          type: string
+        userId:
+          type: integer
+          format: int64
+        Sessionid:
+          type: string
+      required:
+        - orderNo
+        - userId
+    EnableSubletResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          description: 原始值，类型待核对或随接口版本变化。
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetAgreement102Response:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgreementLink'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetAgreementSceneRequest:
+      type: object
+      properties:
+        sceneCode:
+          type: string
+      required:
+        - sceneCode
+    GetAgreementSceneResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          description: 原始值，类型待核对或随接口版本变化。
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetBalanceResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/Balance'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetCommodityPageConfigData:
+      type: object
+      properties:
+        businessType:
+          type: integer
+        configContent:
+          type: string
+    GetCommodityPageConfigRequest:
+      type: object
+      properties:
+        businessType:
+          type: integer
+      required:
+        - businessType
+    GetCommodityPageConfigResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/GetCommodityPageConfigData'
+        timestamp:
+          type: string
+      required:
+        - code
+    GetDeliveryTypeData:
+      type: object
+      properties:
+        orderId:
+          description: 原始值，类型待核对或随接口版本变化。
+        deliveryType:
+          type: integer
+    GetDeliveryTypeResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/GetDeliveryTypeData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetInventoryExtendInfoData:
+      type: object
+      properties:
+        zeroCDRentConfigMap:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ZeroCDSettings'
+        normalLeaseCompensationMap:
+          description: 原始值，类型待核对或随接口版本变化。
+        inventoryExtendMap:
+          description: 原始值，类型待核对或随接口版本变化。
+    GetInventoryExtendInfoItem:
+      type: object
+      properties:
+        abrade:
+          type: string
+        commodityTemplateId:
+          type: integer
+          format: int64
+        marketHashName:
+          type: string
+        paintSeed:
+          type: string
+        steamAssetId:
+          type: integer
+          format: int64
+    GetInventoryExtendInfoRequest:
+      type: object
+      properties:
+        inventorytKeyList:
+          type: array
+          items:
+            $ref: '#/components/schemas/GetInventoryExtendInfoItem'
+          description: 保留平台拼写。每项用于标识一件库存资产。
+        uploadChannel:
+          type: integer
+        userId:
+          type: integer
+          format: int64
+        Sessionid:
+          type: string
+      required:
+        - inventorytKeyList
+        - uploadChannel
+        - userId
+        - Sessionid
+    GetInventoryExtendInfoResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/GetInventoryExtendInfoData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetOrderDetailResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/OrderDetail'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetPurchaseOrderDetailData:
+      type: object
+      properties:
+        orderNo:
+          type: string
+        templateId:
+          type: integer
+          format: int64
+        commodityName:
+          type: string
+        unitPrice:
+          type: string
+        buyQuantity:
+          type: integer
+        quantity:
+          type: integer
+        status:
+          type: integer
+        statusText:
+          type: string
+        createTime:
+          type: string
+        updateTime:
+          type: string
+        totalPrice:
+          type: string
+        maxPurchasePrice:
+          type: string
+        offlineStatus:
+          type: integer
+    GetPurchaseOrderDetailRequest:
+      type: object
+      properties:
+        orderNo:
+          type: string
+      required:
+        - orderNo
+    GetPurchaseOrderDetailResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/GetPurchaseOrderDetailData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetPurchaseOrderInfoData:
+      type: object
+      properties:
+        showQuantitySwitch:
+          type: boolean
+        purchaseOrderInfo:
+          $ref: '#/components/schemas/PurchaseInfo'
+        templateInfo:
+          $ref: '#/components/schemas/PurchaseTemplate'
+        markUpConfigList:
+          description: 原始值，类型待核对或随接口版本变化。
+        unitPriceConfigList:
+          description: 原始值，类型待核对或随接口版本变化。
+    GetPurchaseOrderInfoRequest:
+      type: object
+      properties:
+        orderNo:
+          type: string
+      required:
+        - orderNo
+    GetPurchaseOrderInfoResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/GetPurchaseOrderInfoData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetRepriceInfoResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/RepriceData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetSaleRepriceInfoData:
+      type: object
+      properties:
+        commodityInfoList:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellPriceInfo'
+    GetSaleRepriceInfoRequest:
+      type: object
+      properties:
+        commodityIdList:
+          type: array
+          items:
+            type: string
+        isMerge:
+          type: integer
+      required:
+        - commodityIdList
+    GetSaleRepriceInfoResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/GetSaleRepriceInfoData'
+        timestamp:
+          type: string
+      required:
+        - code
+    GetTemplateFilterConfigRequest:
+      type: object
+      properties:
+        gameId:
+          type: integer
+          format: int64
+        templateId:
+          type: integer
+          format: int64
+      required:
+        - gameId
+        - templateId
+    GetTemplateFilterConfigResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          description: 原始值，类型待核对或随接口版本变化。
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetTemplateInfoData:
+      type: object
+      properties:
+        TemplateInfo:
+          description: 原始值，类型待核对或随接口版本变化。
+        Filters:
+          description: 原始值，类型待核对或随接口版本变化。
+        SellSortConfigList:
+          description: 原始值，类型待核对或随接口版本变化。
+        LeaseSortConfigList:
+          description: 原始值，类型待核对或随接口版本变化。
+    GetTemplateInfoRequest:
+      type: object
+      properties:
+        appVersion:
+          type: string
+        gameId:
+          type: integer
+          format: int64
+        pageSourceCode:
+          type: string
+        preSalePageSourceCode:
+          type: string
+        supportFilterShowName:
+          type: integer
+        templateId:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        Sessionid:
+          type: string
+      required:
+        - templateId
+    GetTemplateInfoResponse:
+      type: object
+      required:
+        - Code
+      properties:
+        Code:
+          type: integer
+        Msg:
+          type: string
+        Data:
+          $ref: '#/components/schemas/GetTemplateInfoData'
+        TotalCount:
+          type: integer
+        HasNext:
+          type: boolean
+    GetUploadPriceLimitsData:
+      type: object
+      properties:
+        checkMaxPurchasePriceFlag:
+          type: boolean
+        coefficientMap:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/AssetPriceLimit'
+    GetUploadPriceLimitsRequest:
+      type: object
+      properties:
+        assetIdList:
+          type: array
+          items:
+            type: string
+      required:
+        - assetIdList
+    GetUploadPriceLimitsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/GetUploadPriceLimitsData'
+        timestamp:
+          type: string
+      required:
+        - code
+    GetUploadPricingData:
+      type: object
+      properties:
+        enableShowOneClickPricing:
+          type: boolean
+        coefficientMap:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PricingTerms'
+        zeroCDRentSupportTempateMap:
+          type: object
+          additionalProperties:
+            type: boolean
+        leaseDayList:
+          type: array
+          items:
+            type: integer
+    GetUploadPricingRequest:
+      type: object
+      properties:
+        GameID:
+          type: integer
+        hashNameList:
+          type: array
+          items:
+            type: string
+        uploadChannel:
+          type: integer
+        userId:
+          type: integer
+          format: int64
+        Sessionid:
+          type: string
+      required:
+        - hashNameList
+    GetUploadPricingResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/GetUploadPricingData'
+        timestamp:
+          type: string
+      required:
+        - code
+    GetUserInfoResponse:
+      type: object
+      properties:
+        Code:
+          type: integer
+        Msg:
+          type: string
+        Data:
+          $ref: '#/components/schemas/UserInfo'
+      required:
+        - Code
+    GetUserListingsRequest:
+      type: object
+      properties:
+        commodityIdList:
+          type: array
+          items:
+            type: string
+        Sessionid:
+          type: string
+      required:
+        - commodityIdList
+    GetUserListingsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/ListingPage'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    GetZeroCDDueCountData:
+      type: object
+      properties:
+        zeroCDSoonDueCountDesc:
+          type: string
+        zeroCDSoonDueLinkUrl:
+          type: string
+        zeroCDTextConfig:
+          $ref: '#/components/schemas/ZeroCDText'
+    GetZeroCDDueCountRequest:
+      type: object
+      properties:
+        Sessionid:
+          type: string
+    GetZeroCDDueCountResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/GetZeroCDDueCountData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    InventoryItem:
+      type: object
+      properties:
+        SteamAssetId:
+          description: 原始值，类型待核对或随接口版本变化。
+        ShotName:
+          type: string
+        TypeName:
+          type: string
+        Tradable:
+          description: 原始值，类型待核对或随接口版本变化。
+        AssetStatus:
+          type: integer
+          format: int64
+        IsCanLease:
+          description: 原始值，类型待核对或随接口版本变化。
+        BanLease:
+          description: 原始值，类型待核对或随接口版本变化。
+        CacheExpiration:
+          type: string
+        AssetInfo:
+          description: 原始值，类型待核对或随接口版本变化。
+        TemplateInfo:
+          description: 原始值，类型待核对或随接口版本变化。
+    InventoryPage:
+      type: object
+      properties:
+        ItemsInfos:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryItem'
+        Total:
+          description: 原始值，类型待核对或随接口版本变化。
+    InventoryQuery:
+      type: object
+      properties:
+        pageIndex:
+          type: integer
+        pageSize:
+          type: integer
+        AppType:
+          type: integer
+        IsMerge:
+          type: integer
+        IsRefresh:
+          type: boolean
+        RefreshType:
+          type: integer
+        Sessionid:
+          type: string
+      required:
+        - pageIndex
+        - pageSize
+    LeaseCommodity:
+      type: object
+      properties:
+        commodityId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        commodityHashName:
+          type: string
+        abrade:
+          type: string
+        steamAssetId:
+          description: 原始值，类型待核对或随接口版本变化。
+        templateId:
+          description: 原始值，类型待核对或随接口版本变化。
+        referencePrice:
+          description: 原始值，类型待核对或随接口版本变化。
+    LeaseOrder:
+      type: object
+      properties:
+        orderId:
+          type: string
+        orderNo:
+          type: string
+        orderStatus:
+          type: integer
+        orderStatusDesc:
+          type: string
+        leaseExpireTimestamp:
+          type: integer
+          format: int64
+        commodityInfo:
+          $ref: '#/components/schemas/LeaseCommodity'
+    LeaseOrderPage:
+      type: object
+      properties:
+        orderDataList:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaseOrder'
+        totalCount:
+          type: integer
+          format: int64
+        hasNext:
+          type: boolean
+        pageIndex:
+          type: integer
+    LeaseOrderQuery:
+      type: object
+      properties:
+        pageIndex:
+          type: integer
+        pageSize:
+          type: integer
+        gameId:
+          type: integer
+        keywords:
+          type: string
+        sortType:
+          type: integer
+        Sessionid:
+          type: string
+      required:
+        - pageIndex
+        - pageSize
+    ListBillsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/BillPage'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListBuyOrdersResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/BuyPage'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListInventoryResponse:
+      type: object
+      properties:
+        Code:
+          type: integer
+        Msg:
+          type: string
+        Data:
+          $ref: '#/components/schemas/InventoryPage'
+      required:
+        - Code
+    ListLeaseQuotesResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/QuotePage'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListLeasedOutResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/LeaseOrderPage'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListListingsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/ListingPage'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListMarketSalesRequest:
+      type: object
+      properties:
+        autoDelivery:
+          type: integer
+        conditions:
+          type: array
+          items:
+            description: 原始值，类型待核对或随接口版本变化。
+        hasSold:
+          type: string
+        haveBuZhangType:
+          type: integer
+        integritySellFilter:
+          type: integer
+        isDialogMarket:
+          type: boolean
+        isMultipleZone:
+          type: integer
+        listSortType:
+          type: string
+        listType:
+          type: integer
+        mergeFlag:
+          type: integer
+        pageIndex:
+          type: integer
+        pageSize:
+          type: integer
+        pageSourceCode:
+          type: string
+        presaleMoreZones:
+          type: integer
+        sortType:
+          type: string
+        sortTypeKey:
+          type: string
+        sourceChannel:
+          type: string
+        status:
+          type: string
+        stickerAbrade:
+          type: integer
+        stickersIsSort:
+          type: boolean
+        templateId:
+          type: string
+        ultraLongLeaseMoreZones:
+          type: integer
+        userId:
+          type: string
+        Sessionid:
+          type: string
+      required:
+        - pageIndex
+        - pageSize
+        - templateId
+    ListMarketSalesResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          description: 原始值，类型待核对或随接口版本变化。
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListMarketSalesV2Request:
+      type: object
+      properties:
+        pageIndex:
+          type: integer
+        pageSize:
+          type: integer
+        templateId:
+          type: integer
+          format: int64
+      required:
+        - pageIndex
+        - pageSize
+        - templateId
+    ListMarketSalesV2Response:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          description: 原始值，类型待核对或随接口版本变化。
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListPurchaseSupplyOrdersRequest:
+      type: object
+      properties:
+        purchaseNo:
+          type: string
+      required:
+        - purchaseNo
+    ListPurchaseSupplyOrdersResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: array
+          items:
+            description: 原始值，类型待核对或随接口版本变化。
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListSellOrdersResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/SellPage'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListSubletCandidatesResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/CandidatePage'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListZeroCDListingsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/ListingPage'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    ListZeroCDSoonDueData:
+      type: object
+      properties:
+        commodityInfoList:
+          type: array
+          items:
+            $ref: '#/components/schemas/Listing'
+        totalPages:
+          type: integer
+          nullable: true
+        zeroCDTextConfig:
+          $ref: '#/components/schemas/ZeroCDText'
+    ListZeroCDSoonDueRequest:
+      type: object
+      properties:
+        pageSize:
+          type: integer
+        pageIndex:
+          type: integer
+        pageCode:
+          type: string
+    ListZeroCDSoonDueResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/ListZeroCDSoonDueData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    Listing:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 挂单商品 ID，用于查价与改价。
+        templateId:
+          type: integer
+          format: int64
+        steamAssetId:
+          type: integer
+          format: int64
+          description: 对应库存中的 Steam 资产 ID。
+        name:
+          type: string
+        commodityHashName:
+          type: string
+        shortLeaseAmount:
+          type: string
+        longLeaseAmount:
+          type: string
+        depositAmount:
+          type: string
+        leaseMaxDays:
+          type: integer
+        referencePrice:
+          type: string
+        commodityCanSell:
+          type: integer
+        openSublet:
+          type: integer
+        subletPreOnShelfTime:
+          type: integer
+          format: int64
+        commodityHasZeroLease:
+          type: boolean
+          description: 此字段与 zeroCDRentSwitch 的值可能不同，不能据此判断开关。
+        templateHasZeroLease:
+          type: boolean
+        orderNo:
+          type: string
+    ListingPage:
+      nullable: true
+      type: object
+      properties:
+        commodityInfoList:
+          type: array
+          items:
+            $ref: '#/components/schemas/Listing'
+        totalPages:
+          type: integer
+        hasNext:
+          type: boolean
+        pageIndex:
+          type: integer
+    ListingQuery:
+      type: object
+      properties:
+        pageIndex:
+          type: integer
+        pageSize:
+          type: integer
+        whetherMerge:
+          type: integer
+        Sessionid:
+          type: string
+      required:
+        - pageIndex
+        - pageSize
+    MarkUpPurchaseRequest:
+      type: object
+      properties:
+        confirm:
+          type: boolean
+        purchaseNo:
+          type: string
+        purchasePrice:
+          type: string
+        Sessionid:
+          type: string
+      required:
+        - confirm
+        - purchaseNo
+        - purchasePrice
+        - Sessionid
+    MarkUpPurchaseResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: boolean
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    OrderDetail:
+      type: object
+      properties:
+        orderNumber:
+          type: string
+        orderCreatedTime:
+          type: integer
+          format: int64
+        userCommodityVOList:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductGroup'
+    PrecheckPurchaseMarkupData:
+      type: object
+      properties:
+        rankFirstPrice:
+          type: string
+        maxPurchasePrice:
+          type: string
+        markUpRatio:
+          type: string
+    PrecheckPurchaseMarkupRequest:
+      type: object
+      properties:
+        purchaseNo:
+          type: string
+        Sessionid:
+          type: string
+      required:
+        - purchaseNo
+        - Sessionid
+    PrecheckPurchaseMarkupResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/PrecheckPurchaseMarkupData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    PrecheckPurchaseUpdateData:
+      type: object
+      properties:
+        purchasePrice:
+          type: number
+          format: double
+        purchaseNum:
+          type: integer
+        needPaymentAmount:
+          type: number
+          format: double
+        incrementServiceCode:
+          type: array
+          items:
+            type: integer
+        totalAmount:
+          type: number
+          format: double
+        templateName:
+          type: string
+        priceDifference:
+          type: number
+          format: double
+        orderNo:
+          type: string
+    PrecheckPurchaseUpdateRequest:
+      type: object
+      properties:
+        supplyQuantity:
+          type: integer
+        buyingQuantity:
+          type: integer
+        isCheckMaxPrice:
+          type: boolean
+        totalAmount:
+          type: number
+          format: double
+        referencePrice:
+          type: string
+        purchasePrice:
+          type: number
+          format: double
+        purchaseNum:
+          type: integer
+        discountAmount:
+          type: number
+          format: double
+        minSellPrice:
+          type: number
+          format: double
+        maxPurchasePrice:
+          type: number
+          format: double
+        templateId:
+          type: integer
+          format: int64
+        incrementServiceCode:
+          type: array
+          items:
+            type: integer
+        orderNo:
+          type: string
+      required:
+        - orderNo
+        - purchasePrice
+        - purchaseNum
+        - templateId
+    PrecheckPurchaseUpdateResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/PrecheckPurchaseUpdateData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    PricingTerms:
+      type: object
+      properties:
+        hashName:
+          type: string
+        minRent:
+          type: string
+        maxRent:
+          type: string
+        minDeposit:
+          type: string
+        maxDeposit:
+          type: string
+        minRentDays:
+          type: integer
+        maxRentDays:
+          type: integer
+        longRentCoefficient:
+          type: string
+        oneKeyShortRentCoefficient:
+          type: string
+        oneKeyDefaultMaxRentDays:
+          type: integer
+        oneKeyDepositCoefficient:
+          type: string
+        templatePrice:
+          type: string
+        templateMinRent:
+          type: string
+    Product:
+      type: object
+      properties:
+        assertId:
+          type: integer
+          format: int64
+        commodityId:
+          type: integer
+          format: int64
+        commodityName:
+          type: string
+        commodityHashName:
+          type: string
+        price:
+          description: 原始值，类型待核对或随接口版本变化。
+        commodityAmount:
+          description: 原始值，类型待核对或随接口版本变化。
+        commodityAbrade:
+          type: string
+        exteriorName:
+          type: string
+        paintIndex:
+          type: integer
+        paintSeed:
+          type: integer
+    ProductGroup:
+      type: object
+      properties:
+        commodityVOList:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailProduct'
+    PublishItem:
+      type: object
+      properties:
+        AssetId:
+          type: integer
+          format: int64
+        CompensationType:
+          type: integer
+        IsCanLease:
+          type: boolean
+        IsCanSold:
+          type: boolean
+        LeaseDeposit:
+          type: string
+        LeaseMaxDays:
+          type: integer
+        LeaseUnitPrice:
+          type: number
+          format: double
+        LongLeaseUnitPrice:
+          type: number
+          format: double
+        NomarlChargePercent:
+          type: string
+        OpenLeaseActivity:
+          type: boolean
+        OriginCompensationType:
+          type: integer
+        Remark:
+          type: string
+        SupportZeroCD:
+          type: integer
+        UseDepositSafeguard:
+          type: integer
+        VipChargePercent:
+          type: string
+        VipSwitchStatus:
+          type: integer
+        ZeroCDConfig:
+          $ref: '#/components/schemas/ZeroCDConfig'
+        PrivateLeaseCommodity:
+          type: integer
+      required:
+        - AssetId
+        - CompensationType
+        - IsCanLease
+        - IsCanSold
+        - LeaseDeposit
+        - LeaseMaxDays
+        - LeaseUnitPrice
+    PublishLeaseResponse:
+      type: object
+      properties:
+        Code:
+          type: integer
+        Msg:
+          type: string
+        Data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublishResult'
+      required:
+        - Code
+    PublishRequest:
+      type: object
+      properties:
+        AppType:
+          type: integer
+        AppVersion:
+          type: string
+        GameId:
+          type: integer
+        ItemInfos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublishItem'
+        Sessionid:
+          type: string
+      required:
+        - GameId
+        - ItemInfos
+        - Sessionid
+    PublishResult:
+      type: object
+      properties:
+        AssetId:
+          type: integer
+          format: int64
+        CommodityId:
+          type: integer
+          format: int64
+        CommodityNo:
+          type: string
+        Status:
+          type: integer
+          description: 按 AssetId 匹配。1 表示该件成功，0 表示失败，原因见 Remark。
+        Remark:
+          type: string
+    PurchaseInfo:
+      type: object
+      properties:
+        minPrice:
+          type: string
+        maxPrice:
+          type: string
+        price:
+          type: string
+        buyingQuantity:
+          type: integer
+        supplyQuantity:
+          type: integer
+        purchaseQuantity:
+          type: integer
+        autoReceived:
+          type: boolean
+    PurchaseTemplate:
+      type: object
+      properties:
+        templateId:
+          type: integer
+          format: int64
+        commodityName:
+          type: string
+        referencePrice:
+          type: string
+        minSellPrice:
+          type: string
+        maxPurchasePrice:
+          type: string
+    Quote:
+      type: object
+      properties:
+        id:
+          description: 原始值，类型待核对或随接口版本变化。
+        CommodityName:
+          type: string
+        LeaseUnitPrice:
+          description: 原始值，类型待核对或随接口版本变化。
+        LongLeaseUnitPrice:
+          description: 原始值，类型待核对或随接口版本变化。
+        LeaseDeposit:
+          description: 原始值，类型待核对或随接口版本变化。
+    QuotePage:
+      type: object
+      properties:
+        CommodityList:
+          type: array
+          items:
+            $ref: '#/components/schemas/Quote'
+        pageIndex:
+          type: integer
+    QuoteQuery:
+      type: object
+      properties:
+        pageIndex:
+          type: integer
+        pageSize:
+          type: integer
+        templateId:
+          type: string
+        userId:
+          description: App 抓包为字符串，CS2Ledger 传整数。
+        hasLease:
+          type: string
+        haveBuZhangType:
+          type: integer
+        listSortType:
+          type: string
+        listType:
+          type: integer
+        mergeFlag:
+          type: integer
+        sortType:
+          type: string
+        sortTypeKey:
+          type: string
+        status:
+          type: string
+        stickerAbrade:
+          type: integer
+        stickersIsSort:
+          type: boolean
+        ultraLongLeaseMoreZones:
+          type: integer
+        longLeaseDays:
+          type: integer
+        Sessionid:
+          type: string
+        autoDelivery:
+          type: integer
+        conditions:
+          type: array
+          items:
+            description: 原始值，类型待核对或随接口版本变化。
+        isDialogMarket:
+          type: boolean
+        isMultipleZone:
+          type: integer
+        pageSourceCode:
+          type: string
+        presaleMoreZones:
+          type: integer
+        sourceChannel:
+          type: string
+      required:
+        - pageIndex
+        - pageSize
+        - templateId
+    RepriceData:
+      type: object
+      properties:
+        sellingProductPropMap:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SellingTerms'
+        zeroCDRentConfigMap:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ZeroCDSettings'
+        commodityList:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellingTerms'
+      description: 按商品 ID 查找配置。commodityList 为旧版字段，可能缺失。条款不完整时先查实时挂单。
+    RepriceItem:
+      type: object
+      properties:
+        CommodityId:
+          type: integer
+          format: int64
+        CompensationType:
+          type: integer
+        IsCanLease:
+          type: boolean
+        IsCanSold:
+          type: boolean
+        LeaseDeposit:
+          type: string
+        LeaseMaxDays:
+          type: integer
+        LeaseUnitPrice:
+          type: number
+          format: double
+        LongLeaseUnitPrice:
+          type: number
+          format: double
+        NomarlChargePercent:
+          type: string
+        OpenLeaseActivity:
+          type: boolean
+        OriginCompensationType:
+          type: integer
+        Remark:
+          type: string
+        SupportZeroCD:
+          type: integer
+        UseDepositSafeguard:
+          type: integer
+        VipChargePercent:
+          type: string
+        VipSwitchStatus:
+          type: integer
+        ZeroCDConfig:
+          $ref: '#/components/schemas/ZeroCDConfig'
+        Price:
+          type: number
+          format: double
+      required:
+        - CommodityId
+        - IsCanLease
+        - IsCanSold
+        - LeaseDeposit
+        - LeaseMaxDays
+        - LeaseUnitPrice
+    RepriceQuery:
+      type: object
+      properties:
+        changePriceChannel:
+          type: integer
+        commodityIdList:
+          type: array
+          items:
+            type: string
+        gameId:
+          type: string
+        Sessionid:
+          type: string
+      required:
+        - commodityIdList
+        - gameId
+    RepriceReceipt:
+      type: object
+      properties:
+        SuccessCount:
+          type: integer
+        FailCount:
+          type: integer
+        Commoditys:
+          type: array
+          items:
+            $ref: '#/components/schemas/RepriceResult'
+    RepriceRequest:
+      type: object
+      properties:
+        Commoditys:
+          type: array
+          items:
+            $ref: '#/components/schemas/RepriceItem'
+          description: 平台使用此拼写。按商品逐项提交出租条款。
+        Sessionid:
+          type: string
+      required:
+        - Commoditys
+        - Sessionid
+    RepriceResult:
+      type: object
+      properties:
+        CommodityId:
+          type: integer
+          format: int64
+        IsSuccess:
+          type: integer
+          description: 按 CommodityId 核对。1 表示该件改价成功。
+        Message:
+          nullable: true
+          type: string
+    SalePriceResult:
+      type: object
+      properties:
+        CommodityId:
+          type: string
+        IsSuccess:
+          type: integer
+          description: 按 CommodityId 核对。1 表示该件改价成功。
+        Message:
+          type: string
+    SellOrder:
+      type: object
+      properties:
+        finishOrderTime:
+          type: integer
+          format: int64
+        orderStatusName:
+          type: string
+        commodityNum:
+          type: integer
+        orderNo:
+          type: string
+        paymentAmount:
+          description: 原始值，类型待核对或随接口版本变化。
+        totalFeeAmount:
+          description: 原始值，类型待核对或随接口版本变化。
+        totalAmount:
+          description: 订单总额（元），可能为数字或字符串。
+        productDetail:
+          $ref: '#/components/schemas/Product'
+    SellPage:
+      type: object
+      properties:
+        total:
+          type: integer
+        orderList:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellOrder'
+    SellPriceInfo:
+      type: object
+      properties:
+        commodityId:
+          type: string
+        templateId:
+          type: integer
+          format: int64
+        commodityName:
+          type: string
+        steamAssetId:
+          type: string
+        sellAmount:
+          type: string
+        sellMinPrice:
+          type: string
+        commodityBuyPrice:
+          type: string
+        banLease:
+          type: boolean
+    SellQuery:
+      type: object
+      properties:
+        pageIndex:
+          type: integer
+        pageSize:
+          type: integer
+        keys:
+          type: string
+        orderStatus:
+          type: integer
+        Sessionid:
+          type: string
+      required:
+        - pageIndex
+        - pageSize
+    SellingTerms:
+      type: object
+      properties:
+        commodityId:
+          type: integer
+          format: int64
+        leaseType:
+          type: integer
+        leaseUnitPrice:
+          description: 原始值，类型待核对或随接口版本变化。
+        leaseDeposit:
+          description: 原始值，类型待核对或随接口版本变化。
+        leaseMaxDays:
+          description: 原始值，类型待核对或随接口版本变化。
+        leaseMinDays:
+          description: 原始值，类型待核对或随接口版本变化。
+    SubletCandidate:
+      type: object
+      properties:
+        orderId:
+          description: 原始值，类型待核对或随接口版本变化。
+        steamAssetId:
+          description: 原始值，类型待核对或随接口版本变化。
+        templateId:
+          description: 原始值，类型待核对或随接口版本变化。
+        commodityInfo:
+          $ref: '#/components/schemas/LeaseCommodity'
+    SubletConfig:
+      type: object
+      properties:
+        subletSwitchFlag:
+          type: integer
+        subletPricingFlag:
+          type: integer
+        pricingMinPercent:
+          type: string
+          description: CS2Ledger 将 1 到 100 的整数百分比编码为字符串。
+      required:
+        - subletSwitchFlag
+        - subletPricingFlag
+        - pricingMinPercent
+    SubletQuery:
+      type: object
+      properties:
+        pageIndex:
+          type: integer
+        pageSize:
+          type: integer
+      required:
+        - pageIndex
+        - pageSize
+    SubletRequest:
+      type: object
+      properties:
+        orderIdList:
+          type: array
+          items:
+            type: integer
+            format: int64
+        subletConfig:
+          $ref: '#/components/schemas/SubletConfig'
+      required:
+        - orderIdList
+        - subletConfig
+    UpdatePurchaseOrderData:
+      type: object
+      properties:
+        updateFlag:
+          type: boolean
+        moneyEnoughFlag:
+          description: 原始值，类型待核对或随接口版本变化。
+        needPayAmount:
+          description: 原始值，类型待核对或随接口版本变化。
+        payOrderNo:
+          description: 原始值，类型待核对或随接口版本变化。
+        purchaseNo:
+          type: string
+        code:
+          description: 原始值，类型待核对或随接口版本变化。
+        msg:
+          description: 原始值，类型待核对或随接口版本变化。
+    UpdatePurchaseOrderRequest:
+      type: object
+      properties:
+        templateId:
+          type: integer
+          format: int64
+        commodityName:
+          type: string
+        referencePrice:
+          type: string
+        minSellPrice:
+          type: string
+        maxPurchasePrice:
+          type: string
+        purchasePrice:
+          type: number
+          format: double
+        purchaseNum:
+          type: integer
+        needPaymentAmount:
+          type: number
+          format: double
+        incrementServiceCode:
+          type: array
+          items:
+            type: integer
+        totalAmount:
+          type: number
+          format: double
+        templateName:
+          type: string
+        priceDifference:
+          type: number
+          format: double
+        orderNo:
+          type: string
+        discountAmount:
+          type: number
+          format: double
+        supplyQuantity:
+          type: integer
+        payConfirmFlag:
+          type: boolean
+        repeatOrderCancelFlag:
+          type: boolean
+      required:
+        - templateId
+        - commodityName
+        - referencePrice
+        - minSellPrice
+        - maxPurchasePrice
+        - purchasePrice
+        - purchaseNum
+        - needPaymentAmount
+        - incrementServiceCode
+        - totalAmount
+        - templateName
+        - priceDifference
+        - orderNo
+        - discountAmount
+        - supplyQuantity
+        - payConfirmFlag
+        - repeatOrderCancelFlag
+    UpdatePurchaseOrderResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          $ref: '#/components/schemas/UpdatePurchaseOrderData'
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    UrgeLeaseReturnRequest:
+      type: object
+      properties:
+        orderId:
+          type: string
+        Sessionid:
+          type: string
+      required:
+        - orderId
+        - Sessionid
+    UrgeLeaseReturnResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          description: 原始值，类型待核对或随接口版本变化。
+        timestamp:
+          type: integer
+          format: int64
+      required:
+        - code
+    UserInfo:
+      type: object
+      properties:
+        UserId:
+          type: integer
+          format: int64
+    ZeroCDConfig:
+      type: object
+      properties:
+        PricingType:
+          type: integer
+          description: 样本中 0 搭配动态系数，1 搭配自定义短长租价。
+        MinCoefficient:
+          type: string
+          description: 动态定价系数字符串。样本值为 90，计算公式未确认。
+        ShortRentPrice:
+          type: string
+        LongRentPrice:
+          type: string
+    ZeroCDSettings:
+      type: object
+      properties:
+        zeroCDRentSwitch:
+          type: integer
+          description: 配置中的 0CD 开关，样本中 1 表示开启，0 表示关闭。
+        pricingType:
+          type: integer
+        marketDynamicPricingMinCoefficient:
+          type: string
+        shortRentPrice:
+          description: 原始值，类型待核对或随接口版本变化。
+        longRentPrice:
+          description: 原始值，类型待核对或随接口版本变化。
+        needReNew:
+          type: boolean
+    ZeroCDText:
+      type: object
+      properties:
+        cancelRentTipsContent:
+          type: string
+        offShelfTipsContent:
+          type: string
+        soonDueShowContent:
+          type: string
