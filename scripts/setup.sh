@@ -26,9 +26,12 @@ if ! command -v mise >/dev/null 2>&1; then
     tar -xzf "$archive" -C .tools --strip-components=1 mise/bin/mise
 fi
 
-mise install go uv direnv
-for tool in go gofmt uv direnv; do
+mise install go uv direnv lefthook
+for tool in go gofmt uv direnv lefthook; do
     binary=$(mise which "$tool")
     ln -sf "$binary" ".tools/bin/$tool"
 done
 uv run --locked --isolated --managed-python openapi-generator-cli version
+if [ -e .git ]; then
+    lefthook install
+fi

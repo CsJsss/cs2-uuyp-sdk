@@ -37,9 +37,16 @@ lint: ## Check Python code and formatting with Ruff.
 	$(UV_RUN) ruff check scripts tests
 	$(UV_RUN) ruff format --check scripts tests
 
-fmt: ## Format Python code and apply Ruff fixes.
-	$(UV_RUN) ruff format scripts tests
+fmt: ## Format Go and Python sources and apply Ruff fixes.
+ifeq ($(STAGED),1)
+	git diff --cached --name-only --diff-filter=ACMR -z -- '*.go' ':!generated/**' | xargs -0 -r gofmt -w
+	git diff --cached --name-only --diff-filter=ACMR -z -- '*.py' | xargs -0 -r $(UV_RUN) ruff check --fix --
+	git diff --cached --name-only --diff-filter=ACMR -z -- '*.py' | xargs -0 -r $(UV_RUN) ruff format --
+else
+	gofmt -w *.go
 	$(UV_RUN) ruff check --fix scripts tests
+	$(UV_RUN) ruff format scripts tests
+endif
 
 test: lint ## Check generated Go sources and run the SDK tests.
 	$(UV_RUN) python scripts/test_sdk.py

@@ -1,0 +1,24 @@
+lefthook: .tools/bin/lefthook
+
+pre-commit:
+  commands:
+    format:
+      glob: "*.{go,py}"
+      exclude: "^generated/"
+      run: make fmt STAGED=1
+      stage_fixed: true
+
+commit-msg:
+  commands:
+    conventional:
+      run: |
+        subject=$(head -n 1 "{1}")
+        if ! printf '%s\n' "$subject" | grep -Eq '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^()[:space:]]+\))?!?: [^[:space:]]'; then
+          echo 'Expected type(scope): description, e.g. fix(session): refresh expired UK' >&2
+          exit 1
+        fi
+
+pre-push:
+  commands:
+    test:
+      run: make test
