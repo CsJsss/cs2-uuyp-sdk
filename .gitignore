@@ -23,6 +23,5 @@ captures/
 !/generated/go/*.go
 .venv/
 .tools/
-node_modules/
 .ruff_cache/
 __pycache__/

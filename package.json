@@ -1,7 +1,0 @@
-{
-  "name": "uuyp-sdk-tools",
-  "private": true,
-  "devDependencies": {
-    "typescript": "5.8.3"
-  }
-}

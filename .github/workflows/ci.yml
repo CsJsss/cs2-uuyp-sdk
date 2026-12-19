@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   test:
-    name: Validate and test Go and TypeScript SDKs
+    name: Validate and test Go SDK
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,5 +27,8 @@ jobs:
       - name: Install tools and locked dependencies
         run: make setup
 
-      - name: Check Ruff, validate OpenAPI, build and test SDKs
+      - name: Check Ruff, validate OpenAPI, build and test Go SDK
         run: make test
+
+      - name: Check concurrent session access
+        run: .tools/bin/go test -race ./...

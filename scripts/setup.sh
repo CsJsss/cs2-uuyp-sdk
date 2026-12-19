@@ -26,12 +26,9 @@ if ! command -v mise >/dev/null 2>&1; then
     tar -xzf "$archive" -C .tools --strip-components=1 mise/bin/mise
 fi
 
-mise install go node uv direnv
+mise install go uv direnv
 for tool in go gofmt uv direnv; do
     binary=$(mise which "$tool")
     ln -sf "$binary" ".tools/bin/$tool"
 done
-ln -sfn "$(dirname "$(mise which node)")" .tools/node-bin
-export PATH="$PWD/.tools/node-bin:$PATH"
 uv run --locked --isolated --managed-python openapi-generator-cli version
-npm ci --include=dev --ignore-scripts --no-audit --no-fund

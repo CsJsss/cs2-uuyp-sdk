@@ -1,4 +1,4 @@
-"""Build both SDKs from scratch and check the committed Go SDK for drift."""
+"""Verify that Go sources match a clean generation from the contract."""
 
 import os
 import shutil
@@ -14,18 +14,11 @@ def main() -> None:
         work = Path(tmp)
         for name in ("Makefile", "go.mod", "openapi.yaml"):
             shutil.copyfile(ROOT / name, work / name)
-        shutil.copytree(ROOT / "tests", work / "tests")
         (work / "scripts").mkdir()
         shutil.copyfile(ROOT / "scripts/go_operations.py", work / "scripts/go_operations.py")
         env = {**os.environ, "GOWORK": "off", "GOTOOLCHAIN": "local", "GOPROXY": "off"}
         subprocess.run(
-            ["make", "GEN=openapi-generator-cli", "PYTHON=python", "go", "ts"],
-            cwd=work,
-            env=env,
-            check=True,
-        )
-        subprocess.run(
-            ["go", "test", "-v", "./..."],
+            ["make", "GEN=openapi-generator-cli", "PYTHON=python", "go"],
             cwd=work,
             env=env,
             check=True,
@@ -34,8 +27,6 @@ def main() -> None:
         actual = {p.name: p.read_bytes() for p in (ROOT / "generated/go").glob("*.go")}
         if actual != expected:
             raise SystemExit("Go SDK out of date. Run make go and commit generated/go/*.go.")
-        subprocess.run(["tsc", "-p", "generated/typescript-fetch"], cwd=work, check=True)
-        subprocess.run(["node", "--test", "tests/client.cjs"], cwd=work, check=True)
 
 
 if __name__ == "__main__":
