@@ -1146,7 +1146,7 @@ func (r ApiListLeasedOutRequest) Execute() (*ListLeasedOutResponse, *http.Respon
 /*
 ListLeasedOut 查询出租订单
 
-查询已出租订单。按 orderId 识别订单，通过 orderStatusDesc 和 leaseExpireTimestamp 查看状态和到期信息。
+查询已出租订单。按 orderId 识别订单，通过 orderStatusDesc 和 leaseExpireTimestamp 查看状态和到期信息。statisticsDataDesc 为整个查询的全量汇总文案，不随分页变化。
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@return ApiListLeasedOutRequest

@@ -52,7 +52,7 @@
 
 | 接口名 | 用途 | HTTP 方法与路径 |
 |---|---|---|
-| `listLeasedOut` | 查询出租订单、订单状态和到期时间 | `POST /api/youpin/bff/trade/v1/order/lease/out/list` |
+| `listLeasedOut` | 查询出租订单、订单状态、到期时间和全量汇总文案（`statisticsDataDesc`：件数、价值、总租金/天，不随分页变化） | `POST /api/youpin/bff/trade/v1/order/lease/out/list` |
 | `getDeliveryType` | 查询出租订单的交付方式 | `GET /api/youpin/bff/order/delivery/type` |
 | `checkLeaseButton` | 检查指定订单的操作按钮是否可用 | `GET /api/youpin/bff/order/lease/button/check` |
 | `urgeLeaseReturn` | 向承租方发送归还提醒 | `POST /api/youpin/bff/order/lease/urge/return` |

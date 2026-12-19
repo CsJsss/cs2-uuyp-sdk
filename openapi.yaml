@@ -480,7 +480,7 @@ paths:
         - Lease
       operationId: listLeasedOut
       summary: 查询出租订单
-      description: 查询已出租订单。按 orderId 识别订单，通过 orderStatusDesc 和 leaseExpireTimestamp 查看状态和到期信息。
+      description: 查询已出租订单。按 orderId 识别订单，通过 orderStatusDesc 和 leaseExpireTimestamp 查看状态和到期信息。statisticsDataDesc 为整个查询的全量汇总文案，不随分页变化。
       x-evidence: capture+ledger
       requestBody:
         required: true
@@ -2106,6 +2106,9 @@ components:
     LeaseOrderPage:
       type: object
       properties:
+        statisticsDataDesc:
+          type: string
+          description: 全量汇总文案，格式为「件数：N｜价值：¥金额｜总租金：¥金额/天」；覆盖整个查询，不随分页变化。
         orderDataList:
           type: array
           items:

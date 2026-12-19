@@ -75,3 +75,11 @@ func TestBusinessResults(t *testing.T) {
 		t.Fatalf("upload init: %v %v", init, err)
 	}
 }
+
+func TestLeasedOutStatisticsDataDesc(t *testing.T) {
+	const desc = "件数：2｜价值：¥123.45｜总租金：¥1.20/天"
+	var resp sdk.ListLeasedOutResponse
+	if err := json.Unmarshal([]byte(`{"code":0,"data":{"statisticsDataDesc":"件数：2｜价值：¥123.45｜总租金：¥1.20/天","totalCount":2}}`), &resp); err != nil || resp.Data == nil || !resp.Data.HasStatisticsDataDesc() || resp.Data.GetStatisticsDataDesc() != desc || resp.Data.GetTotalCount() != 2 {
+		t.Fatalf("leased out stats: %+v %v", resp.Data, err)
+	}
+}
