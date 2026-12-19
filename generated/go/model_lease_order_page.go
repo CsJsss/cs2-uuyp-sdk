@@ -19,6 +19,8 @@ var _ MappedNullable = &LeaseOrderPage{}
 
 // LeaseOrderPage struct for LeaseOrderPage
 type LeaseOrderPage struct {
+	// 全量汇总文案，格式为「件数：N｜价值：¥金额｜总租金：¥金额/天」；覆盖整个查询，不随分页变化。
+	StatisticsDataDesc   *string      `json:"statisticsDataDesc,omitempty"`
 	OrderDataList        []LeaseOrder `json:"orderDataList,omitempty"`
 	TotalCount           *int64       `json:"totalCount,omitempty"`
 	HasNext              *bool        `json:"hasNext,omitempty"`
@@ -43,6 +45,38 @@ func NewLeaseOrderPage() *LeaseOrderPage {
 func NewLeaseOrderPageWithDefaults() *LeaseOrderPage {
 	this := LeaseOrderPage{}
 	return &this
+}
+
+// GetStatisticsDataDesc returns the StatisticsDataDesc field value if set, zero value otherwise.
+func (o *LeaseOrderPage) GetStatisticsDataDesc() string {
+	if o == nil || IsNil(o.StatisticsDataDesc) {
+		var ret string
+		return ret
+	}
+	return *o.StatisticsDataDesc
+}
+
+// GetStatisticsDataDescOk returns a tuple with the StatisticsDataDesc field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *LeaseOrderPage) GetStatisticsDataDescOk() (*string, bool) {
+	if o == nil || IsNil(o.StatisticsDataDesc) {
+		return nil, false
+	}
+	return o.StatisticsDataDesc, true
+}
+
+// HasStatisticsDataDesc returns a boolean if a field has been set.
+func (o *LeaseOrderPage) HasStatisticsDataDesc() bool {
+	if o != nil && !IsNil(o.StatisticsDataDesc) {
+		return true
+	}
+
+	return false
+}
+
+// SetStatisticsDataDesc gets a reference to the given string and assigns it to the StatisticsDataDesc field.
+func (o *LeaseOrderPage) SetStatisticsDataDesc(v string) {
+	o.StatisticsDataDesc = &v
 }
 
 // GetOrderDataList returns the OrderDataList field value if set, zero value otherwise.
@@ -183,6 +217,9 @@ func (o LeaseOrderPage) MarshalJSON() ([]byte, error) {
 
 func (o LeaseOrderPage) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
+	if !IsNil(o.StatisticsDataDesc) {
+		toSerialize["statisticsDataDesc"] = o.StatisticsDataDesc
+	}
 	if !IsNil(o.OrderDataList) {
 		toSerialize["orderDataList"] = o.OrderDataList
 	}
@@ -217,6 +254,7 @@ func (o *LeaseOrderPage) UnmarshalJSON(data []byte) (err error) {
 	additionalProperties := make(map[string]interface{})
 
 	if err = json.Unmarshal(data, &additionalProperties); err == nil {
+		delete(additionalProperties, "statisticsDataDesc")
 		delete(additionalProperties, "orderDataList")
 		delete(additionalProperties, "totalCount")
 		delete(additionalProperties, "hasNext")
