@@ -9,6 +9,22 @@
 | `getUserInfo` | 查询当前会话对应的用户 ID | `GET /api/user/Account/getUserInfo` |
 | `getBalance` | 查询可用、冻结、交易专用及求购余额 | `POST /api/youpin/bff/payment/v1/user/account/info` |
 | `listBills` | 分页查询资金流水，包括金额、类型、时间和关联订单号 | `POST /api/youpin/bff/payment/v1/user/userAssets/query/page/v2` |
+| `getInventoryTrend` | 分页查询账号持仓收益、饰品明细和价格走势 | `POST /api/youpin/commodity-agg/inventory/trend/data` |
+
+### 持仓收益查询
+
+请求示例为 `{"pageIndex":1,"pageSize":50,"queryType":1}`。从第 1 页开始，确认 `code=0` 后读取 `data`。当 `data.lastPageFlag=0` 时递增 `pageIndex`，遇到 `1` 时停止。
+
+首页已包含账号汇总，可与 `data.itemsInfos` 中的饰品明细一起读取。汇总只取一次，跨页仅合并明细。
+
+| 指标 | 饰品明细字段 | 账号汇总字段 |
+|---|---|---|
+| 购入价（元） | `assetBuyPrice` | `buyPriceTotal` |
+| 市场价（元） | `marketPrice` | `marketPriceTotal` |
+| 涨跌（元） | `profitAndLossPrice` | `profitAndLossTotal` |
+| 涨跌幅（%） | `profitAndLossRange` | `profitAndLossRangeTotal` |
+
+金额和涨跌幅均为字符串，`"-1.43"` 表示跌幅 1.43%。缺少购入价时，购入价和涨跌相关字段可能为空字符串，应保留为未知值。平台分别用 `ownNoneBuyPriceCount` 和 `rentedNoneBuyPriceCount` 统计缺少购入价的自有库存和出租中饰品数量。账号盈亏以平台汇总字段为准。
 
 ## 买卖订单
 
