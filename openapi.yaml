@@ -234,6 +234,29 @@ paths:
         default:
           description: HTTP 错误，响应格式未确认。
 
+  /api/youpin/commodity-agg/inventory/trend/data:
+    post:
+      tags: [Account]
+      operationId: getInventoryTrend
+      summary: 查询账号持仓收益
+      description: 金额单位为元，涨跌幅为百分数。缺少购入价时相关字段可能为空字符串。按 lastPageFlag 翻页。
+      x-evidence: capture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryTrendQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取账号汇总和明细。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryTrendResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
   /api/commodity/Inventory/GetUserInventoryDataListV3:
     post:
       tags:
@@ -1129,6 +1152,62 @@ components:
       scheme: bearer
       description: 使用已有会话的 Bearer 令牌。设备注册、登录及续期由调用方处理。
   schemas:
+    InventoryTrendQuery:
+      type: object
+      required: [pageIndex, pageSize, queryType]
+      properties:
+        pageIndex: {type: integer, minimum: 1}
+        pageSize: {type: integer, example: 50}
+        queryType: {type: integer, example: 1}
+    InventoryTrendResponse:
+      type: object
+      required: [code]
+      properties:
+        code: {type: integer}
+        msg: {type: string}
+        data:
+          $ref: '#/components/schemas/InventoryTrendPage'
+    InventoryTrendPage:
+      type: object
+      required: [itemsInfos, lastPageFlag]
+      properties:
+        totalCount: {type: string}
+        totalPages: {type: integer}
+        lastPageFlag: {type: integer}
+        marketPriceTotal: {type: string}
+        buyPriceTotal: {type: string}
+        profitAndLossTotal: {type: string}
+        profitAndLossRangeTotal: {type: string}
+        ownNoneBuyPriceCount: {type: integer}
+        rentedNoneBuyPriceCount: {type: integer}
+        itemsInfos:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryTrendItem'
+    InventoryTrendItem:
+      type: object
+      required: [commodityName, assetMergeCount]
+      properties:
+        templateUniqueKey: {type: string}
+        commodityName: {type: string}
+        assetMergeCount: {type: integer}
+        ownInventoryCount: {type: integer}
+        rentedInventoryCount: {type: integer}
+        assetBuyPrice: {type: string}
+        marketPrice: {type: string}
+        profitAndLossPrice: {type: string}
+        profitAndLossRange: {type: string}
+        tradeTrendData:
+          type: object
+          properties:
+            tradeDataList:
+              type: array
+              items:
+                type: object
+                properties:
+                  localDate: {type: string}
+                  price: {type: string}
+                  proportion: {type: string}
     AgreementLink:
       type: object
       properties:

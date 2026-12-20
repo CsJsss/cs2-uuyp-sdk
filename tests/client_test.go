@@ -83,3 +83,17 @@ func TestLeasedOutStatisticsDataDesc(t *testing.T) {
 		t.Fatalf("leased out stats: %+v %v", resp.Data, err)
 	}
 }
+
+func TestInventoryTrend(t *testing.T) {
+	op := sdk.OpGetInventoryTrend()
+	if op.Write || op.Method != "POST" || op.Path != "/api/youpin/commodity-agg/inventory/trend/data" {
+		t.Fatal(op)
+	}
+	var resp sdk.InventoryTrendResponse
+	if err := json.Unmarshal([]byte(`{"code":0,"data":{"lastPageFlag":1,"itemsInfos":[{"commodityName":"A","assetMergeCount":1,"assetBuyPrice":"","marketPrice":"12.5","profitAndLossRange":""}],"profitAndLossRangeTotal":"-1.43"}}`), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Data == nil || resp.Data.GetProfitAndLossRangeTotal() != "-1.43" || len(resp.Data.ItemsInfos) != 1 || resp.Data.ItemsInfos[0].GetMarketPrice() != "12.5" {
+		t.Fatal(resp)
+	}
+}

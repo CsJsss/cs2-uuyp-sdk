@@ -43,6 +43,10 @@ func OpListMarketSalesV2() Operation {
 	return Operation{Method: "POST", Path: "/api/homepage/v2/detail/commodity/list/sell", Write: false}
 }
 
+func OpGetInventoryTrend() Operation {
+	return Operation{Method: "POST", Path: "/api/youpin/commodity-agg/inventory/trend/data", Write: false}
+}
+
 func OpListInventory() Operation {
 	return Operation{Method: "POST", Path: "/api/commodity/Inventory/GetUserInventoryDataListV3", Write: false}
 }
