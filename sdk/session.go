@@ -14,6 +14,9 @@ import (
 )
 
 const (
+	// AppVersion is the Android client version shared by all session requests.
+	AppVersion = "5.52.3"
+
 	registerPath = "/api/common/ClientInfo/AndroidInfo"
 	devicePath   = "/api/deviceW2"
 	ukLifetime   = 30 * time.Second
@@ -60,7 +63,7 @@ func (s *Session) Headers() http.Header {
 	h.Set("Authorization", "Bearer "+s.token)
 	h.Set("Content-Type", "application/json; charset=utf-8")
 	h.Set("User-Agent", "okhttp/3.14.9")
-	h.Set("App-Version", "5.28.3")
+	h.Set("App-Version", AppVersion)
 	h.Set("AppType", "4")
 	h.Set("deviceType", "1")
 	h.Set("package-type", "uuyp")

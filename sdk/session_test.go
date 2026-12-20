@@ -24,6 +24,9 @@ func TestAccountSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("App-Version"); got == "" || got != AppVersion {
+			t.Errorf("%s: App-Version = %q, want %q", r.URL.Path, got, AppVersion)
+		}
 		if r.Header.Get("Authorization") != "Bearer demo" || r.Header.Get("DeviceId") != "test-device" || r.Header.Get("DeviceToken") != "test-device" || !json.Valid([]byte(r.Header.Get("Device-Info"))) {
 			t.Error("invalid session headers")
 		}
