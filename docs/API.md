@@ -46,8 +46,6 @@ page, _, err := client.TradeAPI.ListOrderTodos(ctx).OrderTodoQuery(*query).Execu
 
 这里的 `sdk` 指向 `github.com/CsJsss/cs2-uuyp-sdk/generated/go`。确认请求成功且 `code=0` 后读取 `data` 数组。每项包含订单号 `orderNo`、饰品名 `commodityName` 和待办消息 `message`。按订单号去重，满 20 条时继续请求下一页，若整页没有新增订单则停止并检查分页。空数组表示无待办，缺失数据时应核对响应。
 
-接口依据 SteamAuto 的 `get_wait_deliver_list` 整理，尚未通过真实非空响应验证。该列表可能包含非租赁订单。查询不会发送或接受报价。
-
 ## 市场行情
 
 | 接口名 | 用途 | HTTP 方法与路径 |
