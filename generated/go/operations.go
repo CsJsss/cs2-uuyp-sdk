@@ -27,6 +27,10 @@ func OpListSellOrders() Operation {
 	return Operation{Method: "POST", Path: "/api/youpin/bff/trade/sale/v1/sell/list", Write: false}
 }
 
+func OpListOrderTodos() Operation {
+	return Operation{Method: "POST", Path: "/api/youpin/bff/trade/todo/v1/orderTodo/list", Write: false}
+}
+
 func OpGetOrderDetail() Operation {
 	return Operation{Method: "POST", Path: "/api/youpin/bff/trade/v1/order/query/detail", Write: false}
 }

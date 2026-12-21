@@ -138,6 +138,30 @@ paths:
         default:
           description: HTTP 错误，响应格式未确认。
 
+  /api/youpin/bff/trade/todo/v1/orderTodo/list:
+    post:
+      tags:
+        - Trade
+      operationId: listOrderTodos
+      summary: 分页查询本人订单待办
+      description: 从第 1 页开始，每页 20 条。按 orderNo 去重，返回不足一页时结束。待办可能包含不同交易类型。字段依据 SteamAuto 的 get_wait_deliver_list，尚未核对真实非空响应。
+      x-evidence: steamauto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderTodoQuery'
+      responses:
+        '200':
+          description: 检查 code 后读取 data 数组。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListOrderTodosResponse'
+        default:
+          description: HTTP 错误，响应格式未确认。
+
   /api/youpin/bff/trade/v1/order/query/detail:
     post:
       tags:
@@ -2268,6 +2292,54 @@ components:
         timestamp:
           type: integer
           format: int64
+      required:
+        - code
+    OrderTodoQuery:
+      type: object
+      required:
+        - userId
+        - pageIndex
+        - pageSize
+        - Sessionid
+      properties:
+        userId:
+          type: integer
+          format: int64
+          description: 当前账号的 Data.UserId。
+        pageIndex:
+          type: integer
+          minimum: 1
+          example: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          example: 20
+        Sessionid:
+          type: string
+          description: 当前会话的设备 ID。
+    OrderTodo:
+      type: object
+      properties:
+        orderNo:
+          type: string
+          description: 按字符串保留完整订单号。
+        commodityName:
+          type: string
+        message:
+          type: string
+      required:
+        - orderNo
+    ListOrderTodosResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderTodo'
       required:
         - code
     ListLeasedOutResponse:

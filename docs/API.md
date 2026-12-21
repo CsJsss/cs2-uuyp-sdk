@@ -32,7 +32,19 @@
 |---|---|---|
 | `listBuyOrders` | 查询买入订单及所购饰品 | `POST /api/youpin/bff/trade/sale/v1/buy/list` |
 | `listSellOrders` | 查询卖出订单、收款金额和手续费 | `POST /api/youpin/bff/trade/sale/v1/sell/list` |
+| `listOrderTodos` | 分页查询本人订单待办 | `POST /api/youpin/bff/trade/todo/v1/orderTodo/list` |
 | `getOrderDetail` | 查询指定订单的商品明细，支持批量成交订单 | `POST /api/youpin/bff/trade/v1/order/query/detail` |
+
+### 订单待办
+
+使用 `getUserInfo` 返回的 `Data.UserId` 和当前客户端的设备 ID 构造请求。每次调用查询一页。
+
+```go
+query := sdk.NewOrderTodoQuery(userID, 1, 20, client.DeviceID())
+page, _, err := client.TradeAPI.ListOrderTodos(ctx).OrderTodoQuery(*query).Execute()
+```
+
+这里的 `sdk` 指向 `github.com/CsJsss/cs2-uuyp-sdk/generated/go`。确认请求成功且 `code=0` 后读取 `data` 数组。每项包含订单号 `orderNo`、饰品名 `commodityName` 和待办消息 `message`。按订单号去重，满 20 条时继续请求下一页，若整页没有新增订单则停止并检查分页。空数组表示无待办，缺失数据时应核对响应。
 
 ## 市场行情
 
