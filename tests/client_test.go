@@ -97,3 +97,49 @@ func TestInventoryTrend(t *testing.T) {
 		t.Fatal(resp)
 	}
 }
+
+func TestListOrderTodos(t *testing.T) {
+	const path = "/api/youpin/bff/trade/todo/v1/orderTodo/list"
+	if op := sdk.OpListOrderTodos(); op.Method != "POST" || op.Path != path || op.Write {
+		t.Fatalf("unexpected operation %+v", op)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.Path != path {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		var query map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&query); err != nil {
+			t.Error(err)
+		}
+		page := query["pageIndex"]
+		if !reflect.DeepEqual(query, map[string]any{"userId": 42.0, "pageIndex": page, "pageSize": 20.0, "Sessionid": "demo"}) {
+			t.Errorf("unexpected query %+v", query)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch page {
+		case 1.0:
+			io.WriteString(w, `{"code":0,"data":[{"orderNo":"90071992547409933","commodityName":"M9","message":"待您发送报价"}]}`)
+		case 2.0:
+			io.WriteString(w, `{"code":0,"data":[]}`)
+		default:
+			t.Errorf("unexpected page %v", page)
+		}
+	}))
+	defer server.Close()
+	cfg := sdk.NewConfiguration()
+	cfg.Servers = sdk.ServerConfigurations{{URL: server.URL}}
+	client := sdk.NewAPIClient(cfg)
+	for page := int32(1); page <= 2; page++ {
+		q := sdk.NewOrderTodoQuery(42, page, 20, "demo")
+		resp, _, err := client.TradeAPI.ListOrderTodos(context.Background()).OrderTodoQuery(*q).Execute()
+		if err != nil || resp.Code != 0 || resp.Data == nil || len(resp.Data) != 2-int(page) {
+			t.Fatalf("page %d: %+v, %v", page, resp, err)
+		}
+		if page == 1 {
+			item := resp.Data[0]
+			if item.GetOrderNo() != "90071992547409933" || item.GetCommodityName() != "M9" || item.GetMessage() != "待您发送报价" {
+				t.Fatalf("unexpected todo %+v", item)
+			}
+		}
+	}
+}
