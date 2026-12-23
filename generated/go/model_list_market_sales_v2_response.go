@@ -20,11 +20,12 @@ var _ MappedNullable = &ListMarketSalesV2Response{}
 
 // ListMarketSalesV2Response struct for ListMarketSalesV2Response
 type ListMarketSalesV2Response struct {
-	Code int32   `json:"code"`
-	Msg  *string `json:"msg,omitempty"`
+	Code int32   `json:"Code"`
+	Msg  *string `json:"Msg,omitempty"`
 	// 原始值，类型待核对或随接口版本变化。
-	Data                 interface{} `json:"data,omitempty"`
-	Timestamp            *int64      `json:"timestamp,omitempty"`
+	Data                 interface{} `json:"Data,omitempty"`
+	TotalCount           *int32      `json:"TotalCount,omitempty"`
+	HasNext              *bool       `json:"HasNext,omitempty"`
 	AdditionalProperties map[string]interface{}
 }
 
@@ -137,36 +138,68 @@ func (o *ListMarketSalesV2Response) SetData(v interface{}) {
 	o.Data = v
 }
 
-// GetTimestamp returns the Timestamp field value if set, zero value otherwise.
-func (o *ListMarketSalesV2Response) GetTimestamp() int64 {
-	if o == nil || IsNil(o.Timestamp) {
-		var ret int64
+// GetTotalCount returns the TotalCount field value if set, zero value otherwise.
+func (o *ListMarketSalesV2Response) GetTotalCount() int32 {
+	if o == nil || IsNil(o.TotalCount) {
+		var ret int32
 		return ret
 	}
-	return *o.Timestamp
+	return *o.TotalCount
 }
 
-// GetTimestampOk returns a tuple with the Timestamp field value if set, nil otherwise
+// GetTotalCountOk returns a tuple with the TotalCount field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *ListMarketSalesV2Response) GetTimestampOk() (*int64, bool) {
-	if o == nil || IsNil(o.Timestamp) {
+func (o *ListMarketSalesV2Response) GetTotalCountOk() (*int32, bool) {
+	if o == nil || IsNil(o.TotalCount) {
 		return nil, false
 	}
-	return o.Timestamp, true
+	return o.TotalCount, true
 }
 
-// HasTimestamp returns a boolean if a field has been set.
-func (o *ListMarketSalesV2Response) HasTimestamp() bool {
-	if o != nil && !IsNil(o.Timestamp) {
+// HasTotalCount returns a boolean if a field has been set.
+func (o *ListMarketSalesV2Response) HasTotalCount() bool {
+	if o != nil && !IsNil(o.TotalCount) {
 		return true
 	}
 
 	return false
 }
 
-// SetTimestamp gets a reference to the given int64 and assigns it to the Timestamp field.
-func (o *ListMarketSalesV2Response) SetTimestamp(v int64) {
-	o.Timestamp = &v
+// SetTotalCount gets a reference to the given int32 and assigns it to the TotalCount field.
+func (o *ListMarketSalesV2Response) SetTotalCount(v int32) {
+	o.TotalCount = &v
+}
+
+// GetHasNext returns the HasNext field value if set, zero value otherwise.
+func (o *ListMarketSalesV2Response) GetHasNext() bool {
+	if o == nil || IsNil(o.HasNext) {
+		var ret bool
+		return ret
+	}
+	return *o.HasNext
+}
+
+// GetHasNextOk returns a tuple with the HasNext field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *ListMarketSalesV2Response) GetHasNextOk() (*bool, bool) {
+	if o == nil || IsNil(o.HasNext) {
+		return nil, false
+	}
+	return o.HasNext, true
+}
+
+// HasHasNext returns a boolean if a field has been set.
+func (o *ListMarketSalesV2Response) HasHasNext() bool {
+	if o != nil && !IsNil(o.HasNext) {
+		return true
+	}
+
+	return false
+}
+
+// SetHasNext gets a reference to the given bool and assigns it to the HasNext field.
+func (o *ListMarketSalesV2Response) SetHasNext(v bool) {
+	o.HasNext = &v
 }
 
 func (o ListMarketSalesV2Response) MarshalJSON() ([]byte, error) {
@@ -179,15 +212,18 @@ func (o ListMarketSalesV2Response) MarshalJSON() ([]byte, error) {
 
 func (o ListMarketSalesV2Response) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
-	toSerialize["code"] = o.Code
+	toSerialize["Code"] = o.Code
 	if !IsNil(o.Msg) {
-		toSerialize["msg"] = o.Msg
+		toSerialize["Msg"] = o.Msg
 	}
 	if o.Data != nil {
-		toSerialize["data"] = o.Data
+		toSerialize["Data"] = o.Data
 	}
-	if !IsNil(o.Timestamp) {
-		toSerialize["timestamp"] = o.Timestamp
+	if !IsNil(o.TotalCount) {
+		toSerialize["TotalCount"] = o.TotalCount
+	}
+	if !IsNil(o.HasNext) {
+		toSerialize["HasNext"] = o.HasNext
 	}
 
 	for key, value := range o.AdditionalProperties {
@@ -202,7 +238,7 @@ func (o *ListMarketSalesV2Response) UnmarshalJSON(data []byte) (err error) {
 	// by unmarshalling the object into a generic map with string keys and checking
 	// that every required field exists as a key in the generic map.
 	requiredProperties := []string{
-		"code",
+		"Code",
 	}
 
 	allProperties := make(map[string]interface{})
@@ -232,10 +268,11 @@ func (o *ListMarketSalesV2Response) UnmarshalJSON(data []byte) (err error) {
 	additionalProperties := make(map[string]interface{})
 
 	if err = json.Unmarshal(data, &additionalProperties); err == nil {
-		delete(additionalProperties, "code")
-		delete(additionalProperties, "msg")
-		delete(additionalProperties, "data")
-		delete(additionalProperties, "timestamp")
+		delete(additionalProperties, "Code")
+		delete(additionalProperties, "Msg")
+		delete(additionalProperties, "Data")
+		delete(additionalProperties, "TotalCount")
+		delete(additionalProperties, "HasNext")
 		o.AdditionalProperties = additionalProperties
 	}
 

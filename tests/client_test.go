@@ -84,6 +84,13 @@ func TestLeasedOutStatisticsDataDesc(t *testing.T) {
 	}
 }
 
+func TestListMarketSalesV2UpperCase(t *testing.T) {
+	var resp sdk.ListMarketSalesV2Response
+	if err := json.Unmarshal([]byte(`{"Code":0,"Msg":"success","Data":{"commodityList":[]}}`), &resp); err != nil || resp.Code != 0 || resp.GetMsg() != "success" || resp.Data == nil {
+		t.Fatalf("v2 sales response: %+v, %v", resp, err)
+	}
+}
+
 func TestInventoryTrend(t *testing.T) {
 	op := sdk.OpGetInventoryTrend()
 	if op.Write || op.Method != "POST" || op.Path != "/api/youpin/commodity-agg/inventory/trend/data" {

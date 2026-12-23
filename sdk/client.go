@@ -115,10 +115,8 @@ func (t *sessionTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		return nil, reject(req, err)
 	}
 	balance := req.URL.Path == api.OpGetBalance().Path
-	if balance {
-		if err := t.session.EnsureUK(req.Context()); err != nil {
-			return nil, reject(req, err)
-		}
+	if err := t.session.EnsureUK(req.Context()); err != nil {
+		return nil, reject(req, err)
 	}
 	out := req.Clone(req.Context())
 	for key, values := range t.session.Headers() {

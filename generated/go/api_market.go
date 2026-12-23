@@ -261,7 +261,7 @@ func (r ApiListMarketSalesV2Request) Execute() (*ListMarketSalesV2Response, *htt
 /*
 ListMarketSalesV2 查询在售行情 V2
 
-查询模板下的在售报价。V2 的 templateId 为整数。仅核对了请求，响应正文待验证。
+查询模板下的在售报价。V2 的 templateId 为整数，响应使用 Code/Msg/Data/TotalCount/HasNext。
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@return ApiListMarketSalesV2Request

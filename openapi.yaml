@@ -240,7 +240,7 @@ paths:
         - Market
       operationId: listMarketSalesV2
       summary: 查询在售行情 V2
-      description: 查询模板下的在售报价。V2 的 templateId 为整数。仅核对了请求，响应正文待验证。
+      description: 查询模板下的在售报价。V2 的 templateId 为整数，响应使用 Code/Msg/Data/TotalCount/HasNext。
       x-evidence: request
       requestBody:
         required: true
@@ -2458,17 +2458,18 @@ components:
     ListMarketSalesV2Response:
       type: object
       properties:
-        code:
+        Code:
           type: integer
-        msg:
+        Msg:
           type: string
-        data:
+        Data:
           description: 原始值，类型待核对或随接口版本变化。
-        timestamp:
+        TotalCount:
           type: integer
-          format: int64
+        HasNext:
+          type: boolean
       required:
-        - code
+        - Code
     ListPurchaseSupplyOrdersRequest:
       type: object
       properties:
